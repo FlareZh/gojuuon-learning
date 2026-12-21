@@ -6,6 +6,7 @@ import {
   DUE_LABEL_THRESHOLDS,
   MS,
   PROGRESS_TONE,
+  SCHEDULE_NOON_HOUR,
   SrsStageLevel,
   WRONG_STAGE_PENALTY,
 } from "@/constants/product";
@@ -170,7 +171,7 @@ export function applySrsGrade(prev: ItemStats, correct: boolean, now = Date.now(
       maxCorrect: Math.max(prev.maxCorrect, currentCorrect),
       maxWrong: prev.maxWrong,
       stage: nextStage,
-      dueAt: now + interval,
+      dueAt: scheduleDueAt(now, interval),
       lastReviewedAt: now,
     };
   }
@@ -231,6 +232,36 @@ export function normalizeStatsMap(
     next[key] = normalizeItem(value as Partial<ItemStats> & Record<string, unknown>);
   }
   return next;
+}
+
+/**
+ * 当前本地时刻是否已过中午 12:00（整点本身不算超过）。
+ * @param now - 当前 epoch 毫秒
+ * @returns 是否已过中午
+ * @副作用 无
+ */
+function isAfterLocalNoon(now: number): boolean {
+  const noon = new Date(now);
+  noon.setHours(SCHEDULE_NOON_HOUR, 0, 0, 0);
+  return now > noon.getTime();
+}
+
+/**
+ * 按间隔计算下次到期时刻。
+ * 不足一天：从现在起加上间隔。
+ * 满一天：按天数往后推；若当前已过中午 12 点，天数再加 1。
+ * @param now - 批改时刻
+ * @param intervalMs - 计划间隔毫秒
+ * @returns 到期 epoch 毫秒
+ * @副作用 无
+ */
+export function scheduleDueAt(now: number, intervalMs: number): number {
+  if (intervalMs < MS.DAY) return now + intervalMs;
+  let days = Math.round(intervalMs / MS.DAY);
+  if (isAfterLocalNoon(now)) days += 1;
+  const due = new Date(now);
+  due.setDate(due.getDate() + days);
+  return due.getTime();
 }
 
 /**

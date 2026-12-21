@@ -167,7 +167,7 @@ function toggleGroup(group: KanaGroup) {
       <section class="sheet__section">
         <h3>每日新卡</h3>
         <label class="number-field">
-          <span>每天最多新学</span>
+          <span>每天最多新学（0 点刷新）</span>
           <input
             type="number"
             :min="NEW_CARDS_PER_DAY.min"

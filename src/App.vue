@@ -257,7 +257,9 @@ const idleUntilLabel = computed(() => formatIdleUntil(nextPracticeAt(nowMs.value
         <h1>先歇一会儿</h1>
         <p class="empty__meta">{{ idleSinceLabel }}</p>
         <p class="empty__meta">{{ idleUntilLabel }}</p>
-        <p class="empty__hint">间隔到了会自动出现下一张。想多练一些，可以在设置里提高每日新卡。</p>
+        <p class="empty__hint">
+          间隔到了会自动出现下一张。新卡每天 0 点刷新；想多练一些，可以在设置里提高每日新卡。
+        </p>
         <div class="empty__actions">
           <button type="button" class="btn btn--ok" @click="settingsOpen = true">打开设置</button>
           <button type="button" class="btn btn--ghost" @click="progressOpen = true">

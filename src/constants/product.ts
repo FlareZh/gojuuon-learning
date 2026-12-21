@@ -63,6 +63,12 @@ export const DUE_LABEL_THRESHOLDS = {
   hoursBeforeDays: 48,
 } as const;
 
+/**
+ * 按「天」排程时的中午分界（本地时）。
+ * 当前时刻晚于该整点，则间隔天数加 1。
+ */
+export const SCHEDULE_NOON_HOUR = 12;
+
 /** 每日新卡数量：默认 / 最小 / 最大 */
 export const NEW_CARDS_PER_DAY = {
   default: 10,

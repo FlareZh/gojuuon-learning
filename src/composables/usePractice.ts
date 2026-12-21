@@ -678,11 +678,14 @@ export function usePractice() {
     return allCardKeys().filter((key) => isReviewDue(getStats(key), now)).length;
   });
 
-  const newRemainingToday = computed(() =>
-    Math.max(0, settings.value.newCardsPerDay - session.value.newIntroduced),
-  );
+  const newRemainingToday = computed(() => {
+    const introduced = session.value.date === localDateKey() ? session.value.newIntroduced : 0;
+    return Math.max(0, settings.value.newCardsPerDay - introduced);
+  });
 
-  const reviewedToday = computed(() => session.value.reviewedCount);
+  const reviewedToday = computed(() =>
+    session.value.date === localDateKey() ? session.value.reviewedCount : 0,
+  );
 
   /** 最近一次自评的时间（任意卡片）；从未练过则为 null */
   const lastPracticedAt = computed(() => {

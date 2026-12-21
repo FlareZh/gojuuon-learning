@@ -69,6 +69,9 @@ export const DUE_LABEL_THRESHOLDS = {
  */
 export const SCHEDULE_NOON_HOUR = 12;
 
+/** 间隔达到此时长后，到期对齐到当地 0:00 进入练习池 */
+export const SCHEDULE_MIDNIGHT_MIN_MS = 12 * MS.HOUR;
+
 /** 每日新卡数量：默认 / 最小 / 最大 */
 export const NEW_CARDS_PER_DAY = {
   default: 10,

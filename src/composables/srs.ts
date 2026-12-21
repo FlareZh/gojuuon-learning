@@ -6,6 +6,7 @@ import {
   DUE_LABEL_THRESHOLDS,
   MS,
   PROGRESS_TONE,
+  SCHEDULE_MIDNIGHT_MIN_MS,
   SCHEDULE_NOON_HOUR,
   SrsStageLevel,
   WRONG_STAGE_PENALTY,
@@ -250,18 +251,30 @@ function isAfterLocalNoon(now: number): boolean {
  * 按间隔计算下次到期时刻。
  * 不足一天：从现在起加上间隔。
  * 满一天：按天数往后推；若当前已过中午 12 点，天数再加 1。
+ * 间隔满 12 小时：对齐到到期日当地 0:00，便于整天可练。
  * @param now - 批改时刻
  * @param intervalMs - 计划间隔毫秒
  * @returns 到期 epoch 毫秒
  * @副作用 无
  */
 export function scheduleDueAt(now: number, intervalMs: number): number {
-  if (intervalMs < MS.DAY) return now + intervalMs;
-  let days = Math.round(intervalMs / MS.DAY);
-  if (isAfterLocalNoon(now)) days += 1;
-  const due = new Date(now);
-  due.setDate(due.getDate() + days);
-  return due.getTime();
+  let dueMs: number;
+  if (intervalMs < MS.DAY) {
+    dueMs = now + intervalMs;
+  } else {
+    let days = Math.round(intervalMs / MS.DAY);
+    if (isAfterLocalNoon(now)) days += 1;
+    const due = new Date(now);
+    due.setDate(due.getDate() + days);
+    dueMs = due.getTime();
+  }
+
+  if (intervalMs >= SCHEDULE_MIDNIGHT_MIN_MS) {
+    const due = new Date(dueMs);
+    due.setHours(0, 0, 0, 0);
+    return due.getTime();
+  }
+  return dueMs;
 }
 
 /**

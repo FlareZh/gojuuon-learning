@@ -6,7 +6,12 @@ import ProgressPanel from "@/components/ProgressPanel.vue";
 import SettingsPanel from "@/components/SettingsPanel.vue";
 import StrokeOrder from "@/components/StrokeOrder.vue";
 import { usePractice } from "@/composables/usePractice";
-import { AUTO_ADVANCE_AFTER_GRADE_MS, STROKE_PREFETCH } from "@/constants/product";
+import { formatIdleSince, formatIdleUntil } from "@/composables/srs";
+import {
+  AUTO_ADVANCE_AFTER_GRADE_MS,
+  IDLE_CLOCK_TICK_MS,
+  STROKE_PREFETCH,
+} from "@/constants/product";
 import { FEEDBACK_ISSUES_URL } from "@/constants/links";
 import { allSeionStrokeUrls, prefetchStrokeUrls, resolveStrokeUrl } from "@/data/strokeAssets";
 
@@ -22,6 +27,9 @@ const {
   newRemainingToday,
   reviewedToday,
   progressRows,
+  lastPracticedAt,
+  nextPracticeAt,
+  resumeIfWaiting,
   gradeCurrent,
   nextRound,
   resetProgress,
@@ -42,6 +50,10 @@ const snapshot = ref("");
 const graded = ref<boolean | null>(null);
 
 let advanceTimer: ReturnType<typeof setTimeout> | null = null;
+let idleClockTimer: ReturnType<typeof setInterval> | null = null;
+
+/** 空闲页用的当前时刻，定时刷新相对时间文案 */
+const nowMs = ref(Date.now());
 
 /**
  * 取消「自评完成后自动下一题」定时器。
@@ -90,6 +102,11 @@ onMounted(() => {
   } else {
     window.setTimeout(warm, STROKE_PREFETCH.fallbackDelayMs);
   }
+
+  idleClockTimer = window.setInterval(() => {
+    nowMs.value = Date.now();
+    resumeIfWaiting();
+  }, IDLE_CLOCK_TICK_MS);
 });
 
 /**
@@ -134,7 +151,13 @@ function onGrade(correct: boolean) {
   }, AUTO_ADVANCE_AFTER_GRADE_MS);
 }
 
-onUnmounted(clearAdvanceTimer);
+onUnmounted(() => {
+  clearAdvanceTimer();
+  if (idleClockTimer !== null) {
+    clearInterval(idleClockTimer);
+    idleClockTimer = null;
+  }
+});
 
 /** 提示区着色用的当前字体 */
 const promptScript = computed(() => current.value?.script ?? null);
@@ -144,6 +167,12 @@ const promptScriptTitle = computed(() => {
   const script = promptScript.value;
   return script ? scriptLabel(script) : "";
 });
+
+/** 空闲页：已经多久没有练习 */
+const idleSinceLabel = computed(() => formatIdleSince(lastPracticedAt.value, nowMs.value));
+
+/** 空闲页：距离下次练习还有多久 */
+const idleUntilLabel = computed(() => formatIdleUntil(nextPracticeAt(nowMs.value), nowMs.value));
 </script>
 
 <template>
@@ -225,10 +254,10 @@ const promptScriptTitle = computed(() => {
       </template>
 
       <section v-else class="empty">
-        <h1>暂时没有到期的练习</h1>
-        <p>
-          今日新卡额度已用完，或所有假名都还在间隔中。稍后再来，或在设置里提高每日新卡、调整范围。
-        </p>
+        <h1>先歇一会儿</h1>
+        <p class="empty__meta">{{ idleSinceLabel }}</p>
+        <p class="empty__meta">{{ idleUntilLabel }}</p>
+        <p class="empty__hint">间隔到了会自动出现下一张。想多练一些，可以在设置里提高每日新卡。</p>
         <div class="empty__actions">
           <button type="button" class="btn btn--ok" @click="settingsOpen = true">打开设置</button>
           <button type="button" class="btn btn--ghost" @click="progressOpen = true">
@@ -620,10 +649,23 @@ const promptScriptTitle = computed(() => {
   color: #1a2e26;
 }
 
-.empty p {
-  margin: 0.7rem auto 0;
-  max-width: 28ch;
+.empty__meta {
+  margin: 0.85rem auto 0;
+  max-width: 22em;
+  color: #1a2e26;
+  font-size: 1.02rem;
+  line-height: 1.5;
+}
+
+.empty__meta + .empty__meta {
+  margin-top: 0.35rem;
+}
+
+.empty__hint {
+  margin: 0.85rem auto 0;
+  max-width: 24em;
   color: #5a6d64;
+  font-size: 0.86rem;
   line-height: 1.55;
 }
 

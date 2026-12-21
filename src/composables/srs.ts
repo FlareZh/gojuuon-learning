@@ -244,17 +244,80 @@ export function formatDue(dueAt: number | null, now = Date.now()): string {
   if (dueAt == null) return "未开始";
   const delta = dueAt - now;
   if (delta <= 0) return "已到期";
+  return `${formatDuration(delta)}后`;
+}
 
-  const minutes = Math.round(delta / MS.MINUTE);
+/**
+ * 将等待时长格式化为「马上 / N 分钟 / N 小时 / N 天」。
+ * @param until - 目标 epoch 毫秒；null 表示未知
+ * @param now - 当前时间
+ * @returns 等待文案（不含「后」）
+ * @副作用 无
+ */
+function formatWait(until: number | null, now: number): string {
+  if (until == null) return "稍后";
+  const delta = until - now;
+  if (delta <= MS.MINUTE) return "马上";
+  return formatDuration(delta);
+}
+
+/**
+ * 空闲页：已经多久没有练习。
+ * @param since - 上次练习时间
+ * @param now - 当前时间
+ * @returns 一句完整文案
+ * @副作用 无
+ */
+export function formatIdleSince(since: number | null, now = Date.now()): string {
+  if (since == null) return "还没有练习记录";
+  const delta = Math.max(0, now - since);
+  if (delta < MS.MINUTE) return "刚才还在练";
+  return `已经 ${formatDuration(delta)}没有练习了`;
+}
+
+/**
+ * 空闲页：距离下次练习还有多久。
+ * @param until - 下次可练时间
+ * @param now - 当前时间
+ * @returns 一句完整文案
+ * @副作用 无
+ */
+export function formatIdleUntil(until: number | null, now = Date.now()): string {
+  if (until == null) return "下一张稍后再来";
+  const wait = formatWait(until, now);
+  if (wait === "马上") return "下一张马上就可以练";
+  return `下一张大约 ${wait}后`;
+}
+
+/**
+ * 将毫秒差格式化为简短中文时长（分钟 / 小时 / 天）。
+ * @param deltaMs - 非负毫秒差
+ * @returns 如「3 分钟」「2 小时」「5 天」
+ * @副作用 无
+ */
+function formatDuration(deltaMs: number): string {
+  const minutes = Math.round(deltaMs / MS.MINUTE);
   if (minutes < DUE_LABEL_THRESHOLDS.minutesBeforeHours) {
-    return `${Math.max(1, minutes)} 分钟后`;
+    return `${Math.max(1, minutes)} 分钟`;
   }
 
-  const hours = Math.round(delta / MS.HOUR);
-  if (hours < DUE_LABEL_THRESHOLDS.hoursBeforeDays) return `${hours} 小时后`;
+  const hours = Math.round(deltaMs / MS.HOUR);
+  if (hours < DUE_LABEL_THRESHOLDS.hoursBeforeDays) return `${hours} 小时`;
 
-  const days = Math.round(delta / MS.DAY);
-  return `${days} 天后`;
+  const days = Math.round(deltaMs / MS.DAY);
+  return `${days} 天`;
+}
+
+/**
+ * 本地次日 0 点的 epoch 毫秒（新卡额度切日）。
+ * @param now - 当前时间
+ * @returns 次日 00:00:00.000
+ * @副作用 无
+ */
+export function nextLocalMidnight(now = Date.now()): number {
+  const d = new Date(now);
+  d.setHours(24, 0, 0, 0);
+  return d.getTime();
 }
 
 /**

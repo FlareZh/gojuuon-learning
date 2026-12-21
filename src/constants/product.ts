@@ -79,6 +79,9 @@ export const TAKE_ROUND_GUARD_LIMIT = 5000;
 /** 自评全部完成后自动进入下一题的延迟（毫秒） */
 export const AUTO_ADVANCE_AFTER_GRADE_MS = 320;
 
+/** 空闲页刷新「距上次 / 距下次」文案的间隔（毫秒） */
+export const IDLE_CLOCK_TICK_MS = 15_000;
+
 /** 空闲时预热全部清音笔顺 GIF */
 export const STROKE_PREFETCH = {
   idleTimeoutMs: 4000,

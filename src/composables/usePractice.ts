@@ -24,6 +24,7 @@ import {
   isNewCard,
   isReviewDue,
   localDateKey,
+  nextLocalMidnight,
   normalizeStatsMap,
   progressTone,
   stageLabel,
@@ -683,6 +684,67 @@ export function usePractice() {
 
   const reviewedToday = computed(() => session.value.reviewedCount);
 
+  /** 最近一次自评的时间（任意卡片）；从未练过则为 null */
+  const lastPracticedAt = computed(() => {
+    let latest: number | null = null;
+    for (const item of Object.values(stats.value)) {
+      const at = item.lastReviewedAt;
+      if (at == null) continue;
+      if (latest == null || at > latest) latest = at;
+    }
+    return latest;
+  });
+
+  /**
+   * 当前范围内下一次会出现练习内容的时刻。
+   * 复习到期与「新卡额度切日」取较早者。
+   * @param now - 当前 epoch 毫秒
+   * @returns 下次可练的时间；若此刻已有可练内容则为 `now`；完全无法预估时为 null
+   * @副作用 无
+   */
+  function nextPracticeAt(now = Date.now()): number | null {
+    let earliest: number | null = null;
+    let hasFresh = false;
+    let hasDueNow = false;
+
+    for (const key of allCardKeys()) {
+      const item = getStats(key);
+      if (isNewCard(item)) hasFresh = true;
+      if (isDue(item, now)) {
+        hasDueNow = true;
+        continue;
+      }
+      if (item.dueAt != null && item.dueAt > now) {
+        if (earliest == null || item.dueAt < earliest) earliest = item.dueAt;
+      }
+    }
+
+    if (hasDueNow) return now;
+
+    const remainingNew =
+      session.value.date === localDateKey(now)
+        ? Math.max(0, settings.value.newCardsPerDay - session.value.newIntroduced)
+        : settings.value.newCardsPerDay;
+    if (hasFresh && remainingNew <= 0) {
+      const midnight = nextLocalMidnight(now);
+      if (earliest == null || midnight < earliest) earliest = midnight;
+    } else if (hasFresh && remainingNew > 0) {
+      return now;
+    }
+
+    return earliest;
+  }
+
+  /**
+   * 空闲时若已有到期卡或新的一日额度，则重新出题。
+   * @returns 无
+   * @副作用 可能设置当前轮并重建队列
+   */
+  function resumeIfWaiting() {
+    if (current.value) return;
+    ensureCurrent();
+  }
+
   const progressRows = computed((): ProgressRow[] => {
     const now = Date.now();
     const rows: ProgressRow[] = [];
@@ -725,6 +787,9 @@ export function usePractice() {
     dueCount,
     newRemainingToday,
     reviewedToday,
+    lastPracticedAt,
+    nextPracticeAt,
+    resumeIfWaiting,
     progressRows,
     gradeCurrent,
     nextRound,

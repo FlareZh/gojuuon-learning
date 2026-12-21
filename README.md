@@ -51,7 +51,7 @@ pnpm strokes:fetch
 
 ## 笔画动图
 
-Vendored 于 `public/strokes/`，来自 [小楠日语笔顺包](https://riyutool.com/50yintu-bishun/)（仅清音 GIF；浊/半浊/拗音显示静态字形）。映射见 `src/data/strokeAssets.ts`；出处与刷新方式见 `public/strokes/ATTRIBUTION.md`。
+Vendored 于 `public/strokes/`，来自 [小楠日语笔顺包](https://riyutool.com/50yintu-bishun/)（仅清音 GIF）。练习对照时浊/半浊/拗音显示静态字形；五十音图中则回退到对应清音动图。映射见 `src/data/strokeAssets.ts`；出处与刷新方式见 `public/strokes/ATTRIBUTION.md`。
 
 ## 许可
 

@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
+import StrokeOrder from "@/components/StrokeOrder.vue";
 import { PROGRESS_TONE } from "@/constants/product";
 import type { ProgressRow } from "@/composables/usePractice";
-import type { ScriptKind } from "@/data/gojuuon";
+import { GOJUUON, kanaGlyph, type ScriptKind } from "@/data/gojuuon";
 import { GOJUUON_CHART } from "@/data/gojuuonChart";
+import { prefetchStrokeUrls, resolveStrokePreview } from "@/data/strokeAssets";
 
 const props = defineProps<{
   open: boolean;
@@ -16,6 +18,10 @@ defineEmits<{
 
 const tab = ref<ScriptKind>("hiragana");
 const selectedKey = ref<string | null>(null);
+const strokePlayToken = ref(0);
+const sheetRef = ref<HTMLElement | null>(null);
+
+const entryById = new Map(GOJUUON.map((entry) => [entry.id, entry]));
 
 watch(
   () => props.open,
@@ -62,6 +68,41 @@ const selected = computed(() => {
   return rowByKey.value.get(selectedKey.value) ?? null;
 });
 
+/** 当前选中假名的笔顺预览（无专用动图时回退清音） */
+const selectedStroke = computed(() => {
+  if (!selected.value) return null;
+  return resolveStrokePreview(selected.value.entryId, selected.value.script);
+});
+
+watch(
+  selectedStroke,
+  (preview) => {
+    if (!preview) return;
+    strokePlayToken.value += 1;
+    prefetchStrokeUrls(preview.urls);
+  },
+  { immediate: true },
+);
+
+/**
+ * 清音 id 在当前字体下的字形，供笔顺预览 alt / 回退显示。
+ * @param assetId - 清音条目 id
+ * @returns 假名字形
+ * @副作用 无
+ */
+function previewKana(assetId: string): string {
+  const entry = entryById.get(assetId);
+  return entry ? kanaGlyph(entry, tab.value) : assetId;
+}
+
+/** 借用清音动图时的说明 */
+const strokeFallbackNote = computed(() => {
+  const preview = selectedStroke.value;
+  if (!preview?.fallback) return "";
+  const glyphs = preview.assetIds.map((id) => previewKana(id)).join(" + ");
+  return `无专用笔顺，参考清音 ${glyphs}`;
+});
+
 /**
  * 格子色调（无数据时为未练）。
  * @param row - 进度行
@@ -81,13 +122,16 @@ function cellTone(row: ProgressRow | undefined): string {
 function selectCell(entryId: string | null) {
   if (!entryId) return;
   selectedKey.value = selectedKey.value === entryId ? null : entryId;
+  if (selectedKey.value) {
+    sheetRef.value?.scrollTo({ top: 0, behavior: "smooth" });
+  }
 }
 </script>
 
 <template>
   <div v-if="open" class="panel" role="dialog" aria-modal="true" aria-labelledby="progress-title">
     <button type="button" class="panel__backdrop" aria-label="关闭进度" @click="$emit('close')" />
-    <aside class="panel__sheet">
+    <aside ref="sheetRef" class="panel__sheet">
       <div class="panel__top">
         <header class="panel__header">
           <h2 id="progress-title">学习进度</h2>
@@ -117,13 +161,30 @@ function selectCell(entryId: string | null) {
           <span data-tone="mature">成熟</span>
           <span data-tone="weak">易错</span>
         </div>
+      </div>
 
+      <div class="panel__body">
         <section v-if="selected" class="detail" aria-live="polite">
           <div class="detail__head">
             <span class="detail__kana" lang="ja">{{ selected.kana }}</span>
             <span class="detail__romaji">{{ selected.romaji }}</span>
             <span class="detail__badge">{{ selected.stageLabel }}</span>
           </div>
+          <div
+            v-if="selectedStroke"
+            class="detail__strokes"
+            :class="{ 'detail__strokes--split': selectedStroke.assetIds.length > 1 }"
+          >
+            <StrokeOrder
+              v-for="assetId in selectedStroke.assetIds"
+              :key="`${selected.script}-${assetId}`"
+              :kana="previewKana(assetId)"
+              :entry-id="assetId"
+              :script="selected.script"
+              :play-token="strokePlayToken"
+            />
+          </div>
+          <p v-if="strokeFallbackNote" class="detail__stroke-note">{{ strokeFallbackNote }}</p>
           <p class="detail__due">下次复习：{{ selected.dueLabel }}</p>
           <dl class="detail__stats">
             <div>
@@ -152,10 +213,8 @@ function selectCell(entryId: string | null) {
             </div>
           </dl>
         </section>
-        <p v-else class="panel__hint">点选假名查看详细统计</p>
-      </div>
+        <p v-else class="panel__hint">点选假名查看统计与笔顺</p>
 
-      <div class="panel__body">
         <section v-for="section in GOJUUON_CHART" :key="section.id" class="chart">
           <h3 class="chart__title">{{ section.title }}</h3>
           <div
@@ -426,7 +485,7 @@ function selectCell(entryId: string | null) {
 }
 
 .detail {
-  margin: 0;
+  margin: 0 0 0.85rem;
   padding: 0.75rem 0.7rem 0.85rem;
   border: 1px solid rgba(45, 74, 62, 0.18);
   border-radius: 8px;
@@ -463,6 +522,24 @@ function selectCell(entryId: string | null) {
   padding: 0.12rem 0.45rem;
 }
 
+.detail__strokes {
+  display: grid;
+  grid-template-columns: minmax(0, 7.5rem);
+  justify-content: start;
+  gap: 0.4rem;
+  margin: 0 0 0.45rem;
+}
+
+.detail__strokes--split {
+  grid-template-columns: repeat(2, minmax(0, 7.5rem));
+}
+
+.detail__stroke-note {
+  margin: 0 0 0.45rem;
+  font-size: 0.74rem;
+  color: #5a6d64;
+}
+
 .detail__due {
   margin: 0 0 0.55rem;
   font-size: 0.8rem;
@@ -495,7 +572,7 @@ function selectCell(entryId: string | null) {
 }
 
 .panel__hint {
-  margin: 0;
+  margin: 0 0 0.75rem;
   text-align: center;
   font-size: 0.8rem;
   color: #8a9a92;
